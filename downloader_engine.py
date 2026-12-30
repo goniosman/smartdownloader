@@ -136,13 +136,30 @@ def get_youtube_cookiefile() -> Optional[str]:
     - YOUTUBE_COOKIES_B64: base64 of cookies.txt contents
     - YOUTUBE_COOKIES: raw cookies.txt contents
     """
+    def writable_copy(src: str) -> Optional[str]:
+        # yt-dlp writes refreshed cookies back to the cookiefile, but Render
+        # Secret Files (/etc/secrets/...) are read-only -> Errno 30.
+        # Always hand yt-dlp a writable copy in TMPDIR.
+        try:
+            target = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yt-cookies.txt")
+            with open(src, "r", encoding="utf-8", errors="replace") as f:
+                contents = f.read()
+            if "youtube" not in contents.lower():
+                return None
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(contents)
+            os.chmod(target, 0o600)
+            return target
+        except Exception:
+            return None
+
     path = os.environ.get("YOUTUBE_COOKIES_FILE")
     if path and os.path.exists(path):
-        return path
+        return writable_copy(path)
     # Auto-detect a Render Secret File even if the env var was not set.
     for candidate in ("/etc/secrets/cookies.txt", "/etc/secrets/yt-cookies.txt"):
         if os.path.exists(candidate) and os.path.getsize(candidate) > 0:
-            return candidate
+            return writable_copy(candidate)
     raw = None
     b64 = os.environ.get("YOUTUBE_COOKIES_B64")
     if b64:
