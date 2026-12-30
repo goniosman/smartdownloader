@@ -139,6 +139,10 @@ def get_youtube_cookiefile() -> Optional[str]:
     path = os.environ.get("YOUTUBE_COOKIES_FILE")
     if path and os.path.exists(path):
         return path
+    # Auto-detect a Render Secret File even if the env var was not set.
+    for candidate in ("/etc/secrets/cookies.txt", "/etc/secrets/yt-cookies.txt"):
+        if os.path.exists(candidate) and os.path.getsize(candidate) > 0:
+            return candidate
     raw = None
     b64 = os.environ.get("YOUTUBE_COOKIES_B64")
     if b64:

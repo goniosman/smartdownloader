@@ -293,6 +293,7 @@ async def index_page(request: Request):
             "public_tunnel_url": PUBLIC_TUNNEL_URL,
             "default_folder": DOWNLOADS_DIR,
             "ffmpeg_active": downloader_engine.FFMPEG_PATH is not None,
+            "youtube_cookies_configured": downloader_engine.get_youtube_cookiefile() is not None,
             "app_version": APP_VERSION_INFO,
             "apk_available": apk_file_path() is not None
         }
@@ -307,6 +308,7 @@ async def get_system_info():
         "default_folder": DOWNLOADS_DIR,
         "ffmpeg_active": downloader_engine.FFMPEG_PATH is not None,
         "ffmpeg_path": downloader_engine.FFMPEG_PATH,
+        "youtube_cookies_configured": downloader_engine.get_youtube_cookiefile() is not None,
         "public_tunnel_url": PUBLIC_TUNNEL_URL
     }
 
