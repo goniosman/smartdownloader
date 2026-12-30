@@ -132,11 +132,6 @@ def get_ydl_base_opts(cookies_browser: Optional[str] = None, log_cb: Optional[Ca
         "quiet": True,
         "no_warnings": True,
         "no_color": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android", "ios"]
-            }
-        },
         "logger": ScanLogger(log_cb),
     }
     if FFMPEG_PATH:
@@ -785,12 +780,7 @@ def download_single_video(
         "socket_timeout": 15,
         "retries": 2,
         "fragment_retries": 2,
-        "ignoreerrors": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android", "ios"]
-            }
-        },
+        "ignoreerrors": False,
         "postprocessor_args": {
             "Merger": ["-c", "copy", "-movflags", "+faststart"],
             "Fixup": ["-movflags", "+faststart"],

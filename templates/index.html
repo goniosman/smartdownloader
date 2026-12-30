@@ -1144,7 +1144,7 @@
         const safeName = escapeHtml(filename || 'video.mp4');
         actionDiv.innerHTML = `<button onclick="event.stopPropagation(); saveFileToDevice('${safeUrl}', '${safeName}')" class="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] flex items-center gap-1 transition shadow active:scale-95"><i class="fa-solid fa-check"></i> <span>Saved</span></button>`;
       } else if (status === 'failed') {
-        if (sText) sText.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-400 text-[10px]"></i> <span class="text-rose-400">Failed / Skipped</span>`;
+        if (sText) sText.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-400 text-[10px]"></i> <span class="text-rose-400">${escapeHtml(customText || 'Failed / Skipped')}</span>`;
         if (pctText) pctText.innerText = `Error`;
         if (bar) {
           bar.className = 'bg-rose-500 h-1.5 rounded-full';
@@ -1293,7 +1293,7 @@
           banner.classList.remove('hidden');
           if (data.status === 'completed') {
             document.getElementById('batchHeaderIcon').className = 'fa-solid fa-circle-check text-emerald-400 text-sm';
-            document.getElementById('batchHeaderTitle').innerText = `✓ Completed! ${data.completed_count} of ${total} videos saved to phone`;
+            document.getElementById('batchHeaderTitle').innerText = data.completed_count > 0 ? `✓ Completed! ${data.completed_count} of ${total} videos saved to phone` : `✗ Download failed — 0 of ${total} saved. See error on the card below.`;
             document.getElementById('batchCompletedCount').innerText = `${data.completed_count}/${total} Saved`;
             document.getElementById('batchOverallBar').style.width = '100%';
           } else if (data.status === 'canceled') {
@@ -1364,7 +1364,7 @@
               if (vMatch) errCardId = vMatch.safeId || vMatch.id;
             }
             if (errCardId) {
-              updateCardStatus(errCardId, 'failed');
+              updateCardStatus(errCardId, 'failed', 0, errItem.error || 'Failed');
             }
           });
         }
