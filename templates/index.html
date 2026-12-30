@@ -1364,7 +1364,7 @@
               if (vMatch) errCardId = vMatch.safeId || vMatch.id;
             }
             if (errCardId) {
-              updateCardStatus(errCardId, 'failed', 0, errItem.error || 'Failed');
+              updateCardStatus(errCardId, 'failed', 0, (errItem.error || '').includes('not a bot') ? 'YouTube server IP block koreche (bot check). Cookies set korte hobe — Murad-ke bolo.' : (errItem.error || 'Failed'));
             }
           });
         }

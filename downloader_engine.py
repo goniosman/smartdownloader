@@ -127,6 +127,39 @@ class ScanLogger:
             self.log_cb(clean_text(msg))
 
 
+
+def get_youtube_cookiefile() -> Optional[str]:
+    """Cookies for YouTube bot-wall on datacenter IPs (e.g. Render).
+
+    Set ONE of these in the host environment (never commit cookies to git):
+    - YOUTUBE_COOKIES_FILE: path to a Netscape cookies.txt (Render Secret File)
+    - YOUTUBE_COOKIES_B64: base64 of cookies.txt contents
+    - YOUTUBE_COOKIES: raw cookies.txt contents
+    """
+    path = os.environ.get("YOUTUBE_COOKIES_FILE")
+    if path and os.path.exists(path):
+        return path
+    raw = None
+    b64 = os.environ.get("YOUTUBE_COOKIES_B64")
+    if b64:
+        try:
+            import base64
+            raw = base64.b64decode(b64).decode("utf-8", "replace")
+        except Exception:
+            raw = None
+    if not raw:
+        raw = os.environ.get("YOUTUBE_COOKIES")
+    if raw and "youtube" in raw.lower():
+        target = os.path.join(os.environ.get("TMPDIR", "/tmp"), "yt-cookies.txt")
+        try:
+            with open(target, "w", encoding="utf-8") as f:
+                f.write(raw)
+            os.chmod(target, 0o600)
+            return target
+        except Exception:
+            return None
+    return None
+
 def get_ydl_base_opts(cookies_browser: Optional[str] = None, log_cb: Optional[Callable] = None) -> Dict[str, Any]:
     opts: Dict[str, Any] = {
         "quiet": True,
@@ -136,7 +169,10 @@ def get_ydl_base_opts(cookies_browser: Optional[str] = None, log_cb: Optional[Ca
     }
     if FFMPEG_PATH:
         opts["ffmpeg_location"] = FFMPEG_PATH
-    if cookies_browser and cookies_browser.lower() not in ("none", "no", "", "null"):
+    cookiefile = get_youtube_cookiefile()
+    if cookiefile:
+        opts["cookiefile"] = cookiefile
+    elif cookies_browser and cookies_browser.lower() not in ("none", "no", "", "null"):
         opts["cookiesfrombrowser"] = (cookies_browser,)
     return opts
 
@@ -800,7 +836,10 @@ def download_single_video(
             "preferredquality": "192",
         }]
 
-    if cookies_browser and cookies_browser.lower() not in ("none", "no", "", "null"):
+    cookiefile = get_youtube_cookiefile()
+    if cookiefile:
+        ydl_opts["cookiefile"] = cookiefile
+    elif cookies_browser and cookies_browser.lower() not in ("none", "no", "", "null"):
         ydl_opts["cookiesfrombrowser"] = (cookies_browser,)
 
     def resolve_final_path(info_dict, ydl_instance):
