@@ -843,6 +843,8 @@ def download_single_video(
             saved_file = resolve_final_path(info, ydl)
             if saved_file and not is_audio:
                 saved_file = ensure_mobile_compatibility(saved_file)
+        if not saved_file or not os.path.exists(saved_file) or os.path.getsize(saved_file) == 0:
+            return {"success": False, "error": "Download failed: no file was saved (link may be blocked or unavailable)."}
         return {"success": True, "filename": saved_file}
     except Exception as ex:
         err = str(ex).lower()
@@ -854,6 +856,8 @@ def download_single_video(
                     saved_file = resolve_final_path(info, ydl)
                     if saved_file and not is_audio:
                         saved_file = ensure_mobile_compatibility(saved_file)
+                if not saved_file or not os.path.exists(saved_file) or os.path.getsize(saved_file) == 0:
+                    return {"success": False, "error": "Download failed: no file was saved (link may be blocked or unavailable)."}
                 return {"success": True, "filename": saved_file}
             except Exception as ex2:
                 return {"success": False, "error": str(ex2)}

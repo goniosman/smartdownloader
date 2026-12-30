@@ -400,9 +400,9 @@ def background_downloader(task_id: str, items: List[Dict[str, str]], quality: st
         )
 
         with tasks_lock:
-            if res.get("success"):
+            actual_path = res.get("filename")
+            if res.get("success") and actual_path and os.path.exists(actual_path) and os.path.getsize(actual_path) > 0:
                 task["completed_count"] += 1
-                actual_path = res.get("filename")
                 fname = os.path.basename(actual_path or "")
                 file_id = str(uuid.uuid4())[:8]
                 if actual_path:
@@ -433,7 +433,7 @@ def background_downloader(task_id: str, items: List[Dict[str, str]], quality: st
                     "id": vid,
                     "url": vurl,
                     "title": vtitle,
-                    "error": res.get("error", "Error")
+                    "error": res.get("error") or "Download failed: no file was saved."
                 })
 
     with tasks_lock:
