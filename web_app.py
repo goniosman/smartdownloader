@@ -25,6 +25,8 @@ import urllib.request
 import mimetypes
 import shutil
 import subprocess
+from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import List, Dict, Any, Optional
 
 # Ensure APK MIME type is registered properly
@@ -47,7 +49,13 @@ import uvicorn
 
 import downloader_engine
 
-app = FastAPI(title="Smart Video Downloader Pro")
+@asynccontextmanager
+async def lifespan(app):
+    threading.Thread(target=start_cloudflared_tunnel, daemon=True).start()
+    threading.Thread(target=discovery_publisher_loop, daemon=True).start()
+    yield
+
+app = FastAPI(title="Smart Video Downloader Pro", lifespan=lifespan)
 
 # Enable CORS for Mobile Apps and Web clients
 app.add_middleware(
@@ -182,11 +190,6 @@ def start_cloudflared_tunnel():
     except Exception as e:
         print(f"⚠ Could not launch cloudflared tunnel: {e}")
 
-@app.on_event("startup")
-async def app_startup():
-    threading.Thread(target=start_cloudflared_tunnel, daemon=True).start()
-    threading.Thread(target=discovery_publisher_loop, daemon=True).start()
-
 def get_local_ip() -> str:
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -228,10 +231,8 @@ APP_VERSION_INFO = {
 @app.get("/api/download_apk")
 @app.get("/SmartDownloader.apk")
 async def serve_apk_file():
-    apk_path = os.path.join(BASE_DIR, "SmartDownloader.apk")
-    if not os.path.exists(apk_path):
-        apk_path = os.path.join(BASE_DIR, "static", "SmartDownloader.apk")
-    if not os.path.exists(apk_path):
+    apk_path = apk_file_path()
+    if not apk_path:
         raise HTTPException(status_code=404, detail="APK file not found.")
 
     headers = {
@@ -246,9 +247,20 @@ async def serve_apk_file():
         headers=headers
     )
 
+def apk_file_path():
+    for candidate in (os.path.join(BASE_DIR, "SmartDownloader.apk"),
+                      os.path.join(BASE_DIR, "static", "SmartDownloader.apk")):
+        if os.path.exists(candidate):
+            return candidate
+    return None
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
 @app.get("/api/app_version")
 async def api_get_app_version():
-    return APP_VERSION_INFO
+    return {**APP_VERSION_INFO, "apk_available": apk_file_path() is not None}
 
 @app.get("/api/settings")
 async def api_get_settings():
@@ -274,14 +286,15 @@ async def api_update_settings(req: SettingsUpdateRequest):
 async def index_page(request: Request):
     local_ip = get_local_ip()
     return templates.TemplateResponse(
+        request,
         "index.html",
         {
-            "request": request,
             "local_ip": local_ip,
             "public_tunnel_url": PUBLIC_TUNNEL_URL,
             "default_folder": DOWNLOADS_DIR,
             "ffmpeg_active": downloader_engine.FFMPEG_PATH is not None,
-            "app_version": APP_VERSION_INFO
+            "app_version": APP_VERSION_INFO,
+            "apk_available": apk_file_path() is not None
         }
     )
 

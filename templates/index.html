@@ -97,18 +97,20 @@
 
       <!-- Header Action Items -->
       <div class="flex items-center gap-2">
-        <!-- Direct Android APK Download Button (Visible on desktop/tablets) -->
+        {% if apk_available %}
+        <!-- Direct Android APK Download Button -->
         <a 
           href="/api/download_apk" 
           download="SmartDownloader.apk" 
           type="application/vnd.android.package-archive" 
           id="apkDownloadBtn"
-          class="hidden sm:flex px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition items-center gap-1.5"
+          class="flex px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition items-center gap-1.5"
           title="Download APK for Android phones"
         >
           <i class="fa-brands fa-android text-sm"></i>
-          <span>Download APK</span>
+          <span class="hidden sm:inline">Download APK</span>
         </a>
+        {% endif %}
 
         <!-- Check for Update Button -->
         <button 
@@ -1429,13 +1431,14 @@
         const info = await resp.json();
 
         const currentVersionCode = 1;
-        if (info.version_code > currentVersionCode || notifyIfUpToDate) {
+        const inAndroidApp = (window.AndroidApp !== undefined) || navigator.userAgent.includes('SmartDownloaderApp');
+        if (info.apk_available && info.version_code > currentVersionCode && (inAndroidApp || notifyIfUpToDate)) {
           document.getElementById('updateVersionBadge').innerText = 'v' + info.version_name;
           document.getElementById('updateChangelog').innerText = info.changelog || 'Performance updates.';
           document.getElementById('updateReleaseDate').innerText = info.release_date || 'Latest';
           document.getElementById('updateModal').classList.remove('hidden');
         } else if (notifyIfUpToDate) {
-          showToast('App is up to date (v' + info.version_name + ')', 'info');
+          showToast(info.apk_available ? 'App is up to date (v' + info.version_name + ')' : 'No APK update is available yet', 'info');
         }
       } catch (e) {
         if (notifyIfUpToDate) showToast('No updates found', 'info');
