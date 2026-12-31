@@ -702,12 +702,20 @@ def scan_channel_or_url(
     }
 
 
-def build_download_format(quality: str = "best") -> tuple[str, bool]:
+def build_download_format(quality: str = "best", url: str = "") -> tuple[str, bool]:
     has_ffmpeg = FFMPEG_PATH is not None
     if quality == "audio_mp3":
         return "bestaudio/best", True
     if not has_ffmpeg:
         return "best[ext=mp4]/best", False
+    if is_facebook(url):
+        # Facebook serves combined audio+video MP4s. Prefer those over
+        # separate bv*+ba streams: merging on Render's free CPU stalls at
+        # 100% for minutes and the file never gets saved.
+        caps = {"1080p": "[height<=1080]", "720p": "[height<=720]", "480p": "[height<=480]"}
+        cap = caps.get(quality, "")
+        return (f"b{cap}[ext=mp4][vcodec^=avc][format_id!*=watermarked]"
+                f"/b{cap}[ext=mp4]/b{cap}/best"), False
     if quality == "best":
         return "bv*[vcodec^=avc][format_id!*=watermarked]+ba[acodec^=mp4a]/bv*[vcodec^=avc]+ba/bv*[format_id!*=watermarked]+ba/b[ext=mp4]/best", False
     elif quality == "1080p":
@@ -749,6 +757,9 @@ def ensure_mobile_compatibility(filepath: str) -> str:
 
         if not needs_video_transcode and not needs_audio_transcode and has_faststart:
             return filepath
+        if (not needs_video_transcode and not needs_audio_transcode
+                and os.path.getsize(filepath) > 200 * 1024 * 1024):
+            return filepath
 
         temp_dir = os.path.dirname(filepath)
         temp_out = os.path.join(temp_dir, f"__fast_{os.path.basename(filepath)}")
@@ -788,7 +799,7 @@ def download_single_video(
     cancel_event: Optional[threading.Event] = None
 ) -> Dict[str, Any]:
     os.makedirs(output_dir, exist_ok=True)
-    fmt, is_audio = build_download_format(quality)
+    fmt, is_audio = build_download_format(quality, url)
     out_template = os.path.join(output_dir, "%(title).80B [%(id).16B].%(ext)s")
 
     last_filename = None
@@ -839,10 +850,13 @@ def download_single_video(
         "fragment_retries": 2,
         "ignoreerrors": False,
         "postprocessor_args": {
-            "Merger": ["-c", "copy", "-movflags", "+faststart"],
-            "Fixup": ["-movflags", "+faststart"],
+            "Merger": ["-c", "copy"],
         },
         "progress_hooks": [progress_hook],
+        "postprocessor_hooks": [lambda d: progress_callback({
+            "status": "merging", "percent": 100, "speed_mb": 0,
+            "filename": os.path.basename(last_filename or ""),
+        }) if progress_callback and d.get("status") == "started" else None],
     }
 
     if FFMPEG_PATH:
